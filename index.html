@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Bricking It</title>
+<meta name="claude:search" content="Bricking It is a family brick-building game. It shows a random 3D model made of toy bricks, with no instructions, and players copy it with real Lego or Duplo against a timer. Choose solo, together or a two-player race, a level from Little ones to Fiendish, and occasional silly challenges. It opens with a 3D model building itself, bricks falling in and clicking together. Bright sky-blue and yellow, with a 3D model you can turn. It remembers nothing between visits.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#bfe3f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bricking It">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Title;src:url(title.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--sky:#bfe3f7;--sun:#ffc814;--deep:#e0a800;--ink:#1c1a17;--red:#d2201c;--blue:#0a5cb8;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sun);color:var(--ink);font:17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,.big{font-family:Title,ui-rounded,system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h2{font-size:28px}p{margin:0}
+[hidden]{display:none!important}
+button{font:inherit;font-weight:700;color:inherit;min-height:48px;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;background:var(--card);touch-action:manipulation}
+button:focus-visible,canvas:focus-visible,input:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="opening">
+<style>
+#stage{position:relative;background:var(--sky);overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#top{position:absolute;inset:0 0 auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#top button{pointer-events:auto}
+h1{font-size:clamp(40px,12vw,64px)}
+/* Opening: the model has the whole screen, then the controls slide in */
+#panel{transition:margin .55s cubic-bezier(.3,.8,.3,1)}
+body{transition:grid-template-columns .55s cubic-bezier(.3,.8,.3,1)}
+h1{transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.8,.3,1)}
+.opening #panel{display:none}.opening h1{opacity:0;white-space:nowrap}
+#tap{pointer-events:auto}
+#cover .wait{font-weight:700;animation:wait .3s 1.2s backwards}
+@keyframes wait{0%{opacity:0}}
+#clock{font-size:44px;font-variant-numeric:tabular-nums;margin-left:auto}
+#clock.low{color:var(--red)}
+#cover{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;pointer-events:none}
+#cover .big{font-size:120px}#cover .say{font-size:30px;max-width:14em}
+#layers{position:absolute;inset:auto 16px 12px;display:flex;align-items:center;gap:12px;font-weight:700}
+#layers input{flex:1;height:44px;accent-color:var(--ink)}
+#panel{padding:18px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px;max-height:72dvh;overflow-y:auto}
+#panel section{display:grid;gap:14px;width:100%;max-width:560px;margin:auto}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;padding:0 0 6px}
+.row{display:flex;gap:6px}
+.row label{flex:1 1 0;position:relative}
+.row input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.row span{display:grid;place-items:center;text-align:center;min-height:46px;padding:4px;border-radius:8px;background:#ffe48a;font-weight:700;font-size:15px;line-height:1.15}
+.row input:checked+span{background:var(--ink);color:#fff}
+.row input:focus-visible+span{outline:4px solid var(--blue);outline-offset:2px}
+/* A 2x4 brick seen from its long side, in millimetres: 31.8 x 9.6, with 4.8 x 1.8 studs every 8. --mm sets the size. */
+.go{--mm:7.8px;--b:var(--red);position:relative;justify-self:center;width:calc(31.8*var(--mm));height:calc(9.6*var(--mm));min-height:0;margin-top:calc(1.8*var(--mm));padding:0;background:var(--b);color:#fff;font:400 26px/1 Title,ui-rounded,sans-serif;border-radius:2px}
+.go::before{content:"";position:absolute;inset:auto 0 calc(100% - .5px);height:calc(1.8*var(--mm));background:linear-gradient(90deg,transparent calc(1.5*var(--mm)),var(--b) calc(1.5*var(--mm)) calc(6.3*var(--mm)),transparent calc(6.3*var(--mm))) 0 0/calc(8*var(--mm)) 100%}
+.go:active{transform:translateY(2px)}
+.go.b{--b:var(--blue)}
+#doneRed,#doneBlue{--mm:min(4.8px,1.36vw);font-size:19px}
+.go:disabled{opacity:1;filter:saturate(.35);cursor:default;transform:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+details{font-weight:700}summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+details fieldset+fieldset{margin-top:12px}
+.note{font-size:14px}
+summary::after{content:"";width:9px;height:9px;margin:-5px 0 0 10px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}
+details[open]>summary::after{margin-top:5px;transform:rotate(-135deg)}
+summary::-webkit-details-marker{display:none}
+#picker{display:grid;gap:6px;margin-top:4px}
+#picker span{font-size:14px;text-align:center}
+#picker button{min-height:44px;padding:0;display:grid;place-items:center;border-radius:6px}
+#picker i{display:block;border-radius:2px;background:radial-gradient(circle,rgba(255,255,255,.5) 0 34%,transparent 38%) 0 0/9px 9px var(--c)}
+#picker button[aria-pressed=false]{background:none;box-shadow:inset 0 0 0 2px #a87d00}
+#picker button[aria-pressed=false] i{opacity:.25}
+#dare{background:var(--blue);color:#fff;border-radius:10px;padding:14px;display:grid;gap:8px}
+#dare button{color:var(--ink);justify-self:start}
+@media (min-width:640px) and (orientation:landscape){
+ body{grid-template:minmax(0,1fr)/minmax(0,1fr) max(350px,38%)}body.opening{grid-template-columns:minmax(0,1fr) 0px}
+ #panel{max-height:none;height:100%;align-content:safe center}h1{font-size:64px}}
+@media (max-height:480px){.row span{font-size:14px;padding:4px 2px}}
+@media (max-height:700px){h1{font-size:38px}#panel{gap:10px}#panel section{gap:10px}}
+</style>
+
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="The model. Drag or use the arrow keys to turn it."></canvas>
+  <div id="top"><h1 id="title">Bricking It</h1><button id="quit" hidden>Quit</button><div id="clock" class="big" hidden></div></div>
+  <div id="cover" aria-live="assertive"><p class="wait">Loading…</p></div>
+  <div id="layers" hidden><label for="layer">Layers</label><input id="layer" type="range" min="1" value="1"></div>
+</div>
+
+<main id="panel">
+  <section id="setup">
+    <fieldset id="f-who"><legend>Who’s building?</legend><div class="row"></div></fieldset>
+    <fieldset id="f-kit"><legend>Bricks</legend><div class="row"></div></fieldset>
+    <fieldset id="f-level"><legend>Level</legend><div class="row"></div></fieldset>
+    <p id="blurb" class="note"></p>
+    <button class="go" id="deal">Let’s build</button>
+    <details><summary>Settings and kit</summary>
+      <fieldset id="f-dares"><legend>Silly challenges</legend><div class="row"></div></fieldset>
+      <fieldset id="f-timer"><legend>Timer (never on for Duplo)</legend><div class="row"></div></fieldset>
+      <fieldset id="f-sound"><legend>Sound</legend><div class="row"></div></fieldset>
+      <p id="kitlist" class="note" style="margin-top:14px;font-weight:400"></p>
+    </details>
+  </section>
+
+  <section id="prep" hidden>
+    <h2>Get your bricks ready</h2>
+    <p id="neednote"></p>
+    <details id="missing"><summary id="missingname">Missing any bricks?</summary>
+      <p class="note" style="font-weight:400">Tap the ones you haven’t got and they won’t be used.</p>
+      <div id="picker"></div>
+      <button id="gotall" style="margin-top:10px">We’ve got them all</button>
+    </details>
+    <div id="dare" hidden><h2 id="darename"></h2><p id="daretext"></p><button id="nodare">No thanks</button></div>
+    <button class="go" id="start">Ready</button>
+  </section>
+
+  <section id="play" hidden>
+    <p id="tip"></p>
+    <button class="go" id="shut" hidden></button>
+    <div class="two" id="dones"></div>
+  </section>
+
+  <section id="result" hidden>
+    <h2 id="verdict"></h2>
+    <p id="times"></p>
+    <button class="go" id="again">Another one</button>
+    <div class="two"><button id="more">Keep building</button><button id="home">Change game</button></div>
+  </section>
+</main>
+
+<script src="three.min.js"></script>
+<script src="models.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- Challenges ---------- */
+// who: 'any' or 'pair' (Together only). max: caps the model size. look: study it first, then start.
+const DARES = [
+  { name: 'Left hand only',  text: 'Your right hand is on holiday.', who: 'any' },
+  { name: 'Right hand only', text: 'Your left hand is on holiday.', who: 'any' },
+  { name: 'Eyes closed',     text: 'Take a good look first, then shut your eyes and build. Any colours.', who: 'any', max: 5, look: 'Eyes shut!' },
+  { name: 'Behind your back', text: 'Look all you like, but build behind your back. Any colours.', who: 'any', max: 5 },
+  { name: 'One hand each',   text: 'Build it together. One hand each, the other behind your back.', who: 'pair' },
+  { name: 'No talking',      text: 'Build it together without saying a word.', who: 'pair' },
+  { name: 'Describe it',     text: 'One of you sees the screen and describes it. The other builds without peeking.', who: 'pair', max: 8 },
+];
+
+/* ---------- Settings. Nothing is remembered: every visit starts from these. ---------- */
+const CHOICES = {
+  who:   [['solo', 'Just me'], ['pair', 'Together'], ['race', 'Race']],
+  kit:   Object.entries(KITS).map(([k, v]) => [k, v.name]),
+  level: Object.entries(LEVELS).map(([k, v]) => [k, v.name]),
+  dares: [['some', 'Sometimes'], ['all', 'Every time'], ['off', 'Off']],
+  timer: [['1', 'On'], ['2', 'Double time'], ['0', 'Off']],
+  sound: [['on', 'On'], ['off', 'Off']],
+};
+const set = { who: 'solo', kit: 'lego', level: 'easy', dares: 'some', timer: '1', sound: 'on' };
+// Bricks the players haven't got, by their place in the kit. Kept until the page closes.
+const without = { lego: new Set(), duplo: new Set() };
+const have = () => kitBricks(set.kit).filter((_, i) => !without[set.kit].has(i));
+const cap = () => Math.min(LEVELS[set.level].max, have().length);
+
+function drawSetup() {
+  if (!LEVELS[set.level].kits.includes(set.kit)) set.level = set.kit === 'duplo' ? 'little' : 'easy';
+  for (const k in CHOICES) {
+    const row = $('f-' + k).querySelector('.row');
+    const had = row.contains(document.activeElement);
+    row.innerHTML = CHOICES[k].filter(o => k !== 'level' || LEVELS[o[0]].kits.includes(set.kit))
+      .map(([v, t]) => `<label><input type="radio" name="${k}" id="${k}-${v}" value="${v}" ${set[k] === v ? 'checked' : ''}><span>${t}</span></label>`).join('');
+    if (had) $(k + '-' + set[k]).focus();
+  }
+  const L = LEVELS[set.level], secs = timeFor(L);
+  $('blurb').textContent = (cap() > L.min ? `${L.min} to ${cap()} bricks. ` : `${cap()} bricks. `) + {
+    free: 'Turn the model any way you like.', memory: 'You get 10 seconds to look, then it’s gone.' }[L.view]
+    + (L.match ? ' Colours must match.' : ' Any colours.') + (secs ? ` ${secs} seconds.` : ' No timer.');
+  $('kitlist').textContent = `Each player needs, in each of red, blue, yellow and green: `
+    + KITS[set.kit].perColour.map(([w, d, n]) => `${n} of ${w}×${d}`).join(', ')
+    + `. That’s ${kitBricks(set.kit).length} ${KITS[set.kit].name} bricks. Not affiliated with the LEGO Group.`;
+}
+$('setup').addEventListener('change', e => { set[e.target.name] = e.target.value; drawSetup(); if (e.target.name === 'kit' || e.target.name === 'level') demo(); });
+const timeFor = L => set.kit === 'duplo' ? 0 : L.seconds * Number(set.timer);
+
+/* ---------- Sound ---------- */
+let audio;
+function sound() {                                      // phones keep this silent until the first tap
+  if (set.sound === 'off') return null;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+    return audio;
+  } catch { return null; }
+}
+function beep(freq, len = .12, at = 0) {
+  const a = sound();
+  if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at;
+  o.type = 'triangle'; o.frequency.value = freq;
+  g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + len);
+}
+// Two bricks snapping together. One short clip, used for every brick and every button.
+// click.wav is a real recording: "lego bricks" on OpenGameArt, CC0. Swap the file to change the sound.
+let clip, loading;
+const clickFile = fetch('click.wav').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+const loadClip = a => loading = loading || clickFile.then(f => f && new Promise((ok, no) => a.decodeAudioData(f, ok, no))).then(c => clip = c).catch(() => {});
+function snap(loud) {
+  const a = sound();
+  if (!a || !clip || a.state !== 'running') return;
+  const n = a.createBufferSource(), g = a.createGain();
+  n.buffer = clip; n.playbackRate.value = .96 + Math.random() * .08; g.gain.value = loud;
+  n.connect(g).connect(a.destination); n.start();
+}
+// the first press also unlocks sound, so wait for that before clicking
+const press = () => { const a = sound(); if (a) Promise.all([a.resume(), loadClip(a)]).then(() => snap(.1)).catch(() => {}); };
+document.addEventListener('click', e => { if (e.target.closest('button,summary,input[type=radio]')) press(); });
+const cheer = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .2, i * .1));
+const buzz = () => [330, 262, 196].forEach((f, i) => beep(f, .3, i * .18));
+
+/* ---------- 3D ---------- */
+const canvas = $('view'), H = 1.2, GAP = .03;           // a brick is 1.2 studs tall
+let gl;
+try {
+  gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  gl.outputEncoding = THREE.sRGBEncoding;
+} catch { $('cover').textContent = 'This browser can’t show 3D models. Try Safari or Chrome.'; }
+const scene = new THREE.Scene(), world = new THREE.Group();
+scene.add(world, new THREE.HemisphereLight('#ffffff', '#c9d6dd', .72));
+const sun = new THREE.DirectionalLight('#fff', .55);
+sun.position.set(9, 20, 13); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 }); sun.shadow.radius = 4; sun.shadow.bias = -.002;
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .18 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
+scene.add(sun, floor);
+const persp = new THREE.PerspectiveCamera(28, 1, .1, 400), iso = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 400);
+
+const mats = Object.fromEntries(Object.entries(COLOURS).map(([k, c]) => [k, new THREE.MeshLambertMaterial({ color: new THREE.Color(c).convertSRGBToLinear() })]));
+const line = new THREE.LineBasicMaterial({ color: '#1c1a17', transparent: true, opacity: .55 });
+const holeMat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .35 });
+const studGeo = new THREE.CylinderGeometry(.3, .3, .2, 24), holeGeo = new THREE.CircleGeometry(.2, 20);
+const boxes = {};
+function brickMesh(b, duplo) {
+  const g = new THREE.Group(), k = b.w + 'x' + b.d;
+  const box = boxes[k] = boxes[k] || (() => {
+    const geo = new THREE.BoxGeometry(b.w - GAP, H - .01, b.d - GAP);
+    return { geo, edge: new THREE.EdgesGeometry(geo) };
+  })();
+  const body = new THREE.Mesh(box.geo, mats[b.c]);
+  body.castShadow = body.receiveShadow = true;
+  g.add(body, new THREE.LineSegments(box.edge, line));
+  for (let i = 0; i < b.w; i++) for (let j = 0; j < b.d; j++) {
+    const s = new THREE.Mesh(studGeo, mats[b.c]);
+    s.position.set(i - b.w / 2 + .5, H / 2 + .1, j - b.d / 2 + .5);
+    s.castShadow = s.receiveShadow = true;
+    g.add(s);
+    if (duplo) {
+      const h = new THREE.Mesh(holeGeo, holeMat);
+      h.rotation.x = -Math.PI / 2; h.position.copy(s.position); h.position.y += .105;
+      g.add(h);
+    }
+  }
+  g.position.set(b.x + b.w / 2, b.y * H + H / 2, b.z + b.d / 2);
+  g.userData.y = b.y; g.userData.home = g.position.y;
+  return g;
+}
+const cam = { mode: 'free', az: .7, el: .5, size: null, pad: 64, tall: 10 };
+let build = null, teaser;                              // a model assembling itself; the Fiendish peekaboo timer
+let dirty = true;
+function show(bricks, duplo) {
+  clearTimeout(teaser); build = null; world.visible = true; world.position.y = 0;
+  world.clear();
+  if (bricks) {
+    const lo = k => Math.min(...bricks.map(b => b[k])), hi = (k, s) => Math.max(...bricks.map(b => b[k] + (s ? b[s] : 1)));
+    const w = hi('x', 'w') - lo('x'), d = hi('z', 'd') - lo('z'), h = hi('y') * H + .2;
+    for (const b of bricks) world.add(brickMesh(b, duplo));
+    world.position.set(-lo('x') - w / 2, 0, -lo('z') - d / 2);
+    cam.size = { w, d, h };
+  }
+  dirty = true;
+}
+function render() {
+  if (!gl) return;
+  const W = canvas.clientWidth, V = canvas.clientHeight;
+  if (!W || !V) return;
+  const r = Math.min(devicePixelRatio || 1, 2), sz = gl.getSize(new THREE.Vector2());
+  if (sz.x !== W || sz.y !== V || gl.getPixelRatio() !== r) { gl.setPixelRatio(r); gl.setSize(W, V, false); }
+  const { w, d, h } = cam.size || { w: 4, d: 4, h: 3 }, asp = W / V;
+  // keep the model clear of the title or clock above and any controls below
+  const padT = cam.pad, padB = $('layers').hidden ? 14 : 66, use = Math.max(.35, (V - padT - padB) / V);
+  const still = cam.mode === 'iso', az = still ? Math.PI / 4 : cam.az, el = still ? Math.atan(Math.SQRT1_2) : cam.el;
+  const c = still ? iso : persp, at = new THREE.Vector3(0, h / 2, 0);
+  const away = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+  let dist = 100;
+  if (still) {                                          // true isometric: fit the model's outline exactly
+    const wide = (w + d) * Math.SQRT1_2, high = h * Math.cos(el) + wide * Math.sin(el);
+    const half = Math.max(high / use, wide / asp) / 2 * 1.12;
+    c.left = -half * asp; c.right = half * asp; c.top = half; c.bottom = -half;
+    cam.tall = 2 * half / Math.cos(el);
+  } else {
+    const rad = Math.hypot(w, d, h) / 2 * 1.03, t = Math.tan(c.fov * Math.PI / 360);
+    dist = Math.max(rad / Math.sin(Math.atan(t * use)), rad / Math.sin(Math.atan(t * asp)));
+    c.aspect = asp;
+  }
+  c.position.copy(at).addScaledVector(away, dist);
+  c.lookAt(at);
+  c.setViewOffset(W, V, 0, -(padT - padB) / 2, W, V);
+  c.updateProjectionMatrix();
+  floor.visible = el > .03;
+  gl.render(scene, c);
+}
+/* Bricks fall one at a time, land on the studs, then click down. Bricks must be in bottom-to-top order. */
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function assemble(gap, fall, drop, loud, done) {
+  for (const g of world.children) g.visible = false;
+  build = { clock: -80, gap, fall, drop, loud, done };
+}
+function stepBuild(dt) {
+  // the clock never jumps, so a slow phone slows the fall rather than skipping it
+  build.clock += Math.min(40, dt);
+  const { clock, gap, fall, drop, loud, done } = build, REST = 50, CLICK = 45;
+  let dip = 0, over = true;
+  world.children.forEach((g, i) => {
+    const a = clock - i * gap, b = a - fall, c = b - REST;
+    g.visible = a >= 0;
+    let up = 0;
+    if (b < 0) up = .2 + drop * (1 - Math.pow(Math.max(0, a) / fall, 2));
+    else if (c < CLICK) up = .2 * (1 - Math.max(0, c) / CLICK);
+    else if (!g.userData.snapped) { g.userData.snapped = true; if (clock < 1e6) snap(loud); }
+    const k = (c - CLICK) / 120;                         // the whole model gives a little as it clicks
+    if (k > 0 && k < 1) dip = Math.max(dip, Math.sin(k * Math.PI) * .07);
+    g.position.y = g.userData.home + up;
+    if (c < CLICK + 130) over = false;
+  });
+  world.position.y = -dip; dirty = true;
+  if (over) { build = null; world.position.y = 0; if (done) done(); }
+}
+let last = 0;
+function frame(t) {
+  const ms = t - last; last = t;
+  if (build) stepBuild(ms);
+  if (dirty) { dirty = false; render(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+const resized = new ResizeObserver(() => { dirty = false; render(); }); resized.observe(canvas);
+
+function turn(dx, dy) {
+  if (cam.mode === 'iso') return;
+  cam.az -= dx;
+  if (cam.mode === 'free') cam.el = Math.max(-.6, Math.min(1.5, cam.el + dy));
+  dirty = true;
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => { if (!drag) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  turn((e.clientX - drag.x) * .01, (e.clientY - drag.y) * .01);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (drag && drag.id === e.pointerId) drag = null; });
+canvas.addEventListener('keydown', e => {
+  const k = { ArrowLeft: [.15, 0], ArrowRight: [-.15, 0], ArrowUp: [0, .12], ArrowDown: [0, -.12] }[e.key];
+  if (k) { turn(...k); e.preventDefault(); }
+});
+
+$('layer').addEventListener('input', e => { for (const g of world.children) g.visible = g.userData.y < +e.target.value; dirty = true; });
+
+function camera(mode) {
+  cam.mode = mode;
+  cam.az = .7; cam.el = .45;
+  dirty = true;
+}
+
+/* ---------- The game ---------- */
+let G = null, timers = [];                              // G is the current round
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+function stopTimers() { timers.forEach(clearTimeout); timers = []; clearInterval(G && G.tick); }
+function screen(id) {
+  for (const s of ['setup', 'prep', 'play', 'result']) $(s).hidden = s !== id;
+  $('title').hidden = id !== 'setup';
+  $('quit').hidden = id === 'setup';
+  $('clock').hidden = true; $('layers').hidden = true; $('cover').innerHTML = '';
+  $('panel').scrollTop = 0; dirty = true;
+}
+let awake = null;
+async function stayAwake(on) {
+  try { if (on) awake = awake || await navigator.wakeLock.request('screen'); else { await (awake && awake.release()); awake = null; } } catch { awake = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && G && !$('play').hidden) { awake = null; stayAwake(true); } });
+
+// The setup picture: one set model for each level, building itself.
+function demo(opening) {
+  const [n, seed] = SHOWPIECES[set.kit][set.level];
+  const L = LEVELS[set.level];
+  // nothing hanging here, so every brick can drop in from above, bottom layer first
+  const m = makeModel(set.kit, n, false, seeded(seed)).sort((a, b) => a.y - b.y);
+  if (!opening) $('cover').innerHTML = '';
+  show(m, set.kit === 'duplo'); camera('iso');
+  const tease = () => { if (L.view === 'memory') peekaboo(); };
+  if (opening) { render(); assemble(Math.min(300, 2600 / n), 520, cam.tall, .8, () => opening(tease)); }
+  else assemble(Math.min(90, 700 / n), 260, cam.tall, .35, tease);
+}
+// Fiendish: now you see it, now you don't
+function peekaboo() {
+  teaser = setTimeout(() => {
+    world.visible = false; dirty = true;
+    $('cover').innerHTML = '<div class="big" aria-hidden="true">?</div>';
+    teaser = setTimeout(() => { world.visible = true; dirty = true; $('cover').innerHTML = ''; peekaboo(); }, 1600);
+  }, 3000);
+}
+function home() {
+  stopTimers(); G = null; stayAwake(false);
+  screen('setup'); drawSetup(); demo();
+}
+
+function deal(dare) {
+  stopTimers();
+  const L = LEVELS[set.level];
+  if (dare === undefined) {
+    const on = set.dares === 'all' || (set.dares === 'some' && Math.random() < .25);
+    dare = on ? pick(DARES.filter(d => d.who === 'any' || set.who === 'pair')) : null;
+  }
+  G = { L, dare, secs: timeFor(L), match: L.match && !(dare && dare.max === 5), done: {} };
+  screen('prep');
+  $('missing').open = false; drawSet();
+  $('dare').hidden = !dare;
+  if (dare) { $('darename').textContent = dare.name; $('daretext').textContent = dare.text; }
+}
+
+// The whole set, laid out in rows: which bricks the model uses is for the players to work out
+function drawSet() {
+  const kit = kitBricks(set.kit), gone = without[set.kit], left = have().length, types = KITS[set.kit].perColour.flatMap(([w, d, n]) => Array(n).fill([w, d]));
+  const pile = kit.map((b, i) => ({ w: b.d, d: b.w, c: b.c, off: gone.has(i) })).sort((a, b) => b.w * b.d - a.w * a.d || b.d - a.d || a.c.localeCompare(b.c));
+  let x = 0, z = 0, deep = 0;
+  for (const p of pile) {
+    if (x + p.w > 19) { x = 0; z += deep + 1; deep = 0; }
+    Object.assign(p, { x, y: 0, z }); x += p.w + 1; deep = Math.max(deep, p.d);
+  }
+  show(pile, set.kit === 'duplo'); camera('iso');
+  pile.forEach((p, i) => { if (p.off) world.children[i].visible = false; });
+  $('neednote').textContent = `This model uses a selection of bricks from the ${KITS[set.kit].name} set. `
+    + (G.match ? 'Colours must match.' : 'Any colours will do.') + (set.who === 'race' ? ' You need one set each.' : '')
+    + (left < G.L.min && !(G.dare && G.dare.max <= left) ? ` With ${left} bricks, it’ll be smaller than usual.` : '');
+  $('missingname').textContent = gone.size ? `Playing without ${gone.size} brick${gone.size > 1 ? 's' : ''}` : 'Missing any bricks?';
+  $('gotall').hidden = !gone.size;
+  const at = document.activeElement && document.activeElement.dataset.i;
+  $('picker').style.gridTemplateColumns = `repeat(${types.length}, minmax(0, 1fr))`;
+  $('picker').innerHTML = types.map(([w, d]) => `<span>${w}×${d}</span>`).join('') + kit.map((b, i) =>
+    `<button data-i="${i}" aria-pressed="${!gone.has(i)}" aria-label="${b.c} ${b.w} by ${b.d}"><i style="width:${b.d * 9}px;height:${b.w * 9}px;--c:${COLOURS[b.c]}"></i></button>`).join('');
+  if (at) $('picker').querySelector(`[data-i="${at}"]`).focus({ preventScroll: true });
+}
+$('picker').addEventListener('click', e => {
+  const b = e.target.closest('button'), gone = without[set.kit];
+  if (!b) return;
+  const i = +b.dataset.i;
+  if (gone.has(i)) gone.delete(i);
+  else if (have().length > 3) gone.add(i);
+  drawSet();
+  if (have().length === 3) $('neednote').textContent = 'That’s the fewest you can play with: 3 bricks.';
+});
+$('gotall').addEventListener('click', () => { without[set.kit].clear(); drawSet(); });
+
+function chooseModel() {
+  const { L, dare } = G, top = dare && dare.max ? Math.min(cap(), dare.max) : cap();
+  const low = Math.min(top, dare && dare.max ? Math.min(L.min, Math.max(3, dare.max - 2)) : L.min);
+  // an odd mix of leftover bricks may not make a sound model at full size, so step down until one works
+  for (let n = low + Math.floor(Math.random() * (top - low + 1)); n >= 2; n--)
+    try { return makeModel(have(), n, L.hang); } catch {}
+}
+
+function countdown() {
+  G.model = chooseModel();
+  show(null); screen('play'); stayAwake(true);
+  $('tip').textContent = 'Hands off the bricks…'; $('dones').innerHTML = ''; $('shut').hidden = true;
+  let n = 3;
+  const step = () => {
+    if (!n) { beep(880, .35); return reveal(); }
+    $('cover').innerHTML = `<div class="big">${n}</div>`; beep(440); n--; later(step, 800);
+  };
+  step();
+}
+const dareTip = () => G.dare ? G.dare.name + '. ' : '';
+function reveal() {
+  $('cover').innerHTML = '';
+  show(G.model, set.kit === 'duplo');
+  camera('free');
+  if (G.L.view === 'memory') {
+    $('tip').textContent = 'Remember it. No building yet.';
+    let n = 10;
+    $('clock').hidden = false; $('clock').className = 'big';
+    const step = () => {
+      $('clock').textContent = n;
+      if (!n) { hide(G.dare && G.dare.look || 'Now build it from memory'); beep(880, .35); return go(); }
+      if (n < 4) beep(440);
+      n--; later(step, 1000);
+    };
+    step();
+  } else if (G.dare && G.dare.look) {
+    $('tip').textContent = 'Take a good look. Start when you’re ready.';
+    $('shut').textContent = G.dare.look; $('shut').hidden = false;
+  } else go();
+}
+function hide(words) {
+  show(null); world.clear(); G.hidden = words;
+  $('cover').innerHTML = '<div class="big">?</div><div class="big say"></div>';
+  $('cover').lastChild.textContent = words;
+}
+const now = () => (performance.now() - G.t0) / 1000;
+function go() {
+  $('shut').hidden = true;
+  G.t0 = performance.now(); G.beeped = 99;
+  $('tip').textContent = dareTip() + (G.hidden ? 'Tap when you’ve finished.' : 'Drag the model to turn it.');
+  buttons();
+  $('clock').hidden = !G.secs; tick(); G.tick = setInterval(tick, 200);
+}
+function buttons() {
+  const race = set.who === 'race';
+  $('dones').style.gridTemplateColumns = race ? '' : '1fr';
+  $('dones').innerHTML = (race ? [['Red', ''], ['Blue', 'b']] : [['', '']]).map(([p, c]) => `<button class="go ${c}" id="done${p}" data-p="${p}">${p ? p + ' done!' : 'Done!'}</button>`).join('');
+}
+function tick() {
+  if (!G.secs) return;
+  const left = Math.max(0, G.secs - now()), s = Math.ceil(left);
+  $('clock').textContent = s; $('clock').className = 'big' + (s <= 10 ? ' low' : '');
+  if (s <= 5 && s < G.beeped && s) { G.beeped = s; beep(520, .08); }
+  if (!left) finish(true);
+}
+const secsText = s => s < 60 ? s.toFixed(1) + ' seconds' : `${Math.floor(s / 60)} min ${Math.floor(s % 60)} sec`;
+$('dones').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const p = b.dataset.p;
+  G.done[p] = now(); cheer();
+  if (set.who !== 'race' || Object.keys(G.done).length === 2) return finish(false);
+  b.disabled = true; b.textContent = G.done[p].toFixed(1) + 's';
+});
+function finish(timeUp) {
+  stopTimers(); stayAwake(false);
+  if (timeUp) buzz();
+  screen('result');
+  show(G.model, set.kit === 'duplo'); camera('free');
+  const h = Math.max(...G.model.map(b => b.y)) + 1;
+  $('layer').max = $('layer').value = h; $('layers').hidden = false;
+  const d = Object.entries(G.done).sort((a, b) => a[1] - b[1]);
+  $('verdict').textContent = timeUp && !d.length ? 'Time’s up!' : 'Does it match?';
+  $('times').textContent = !d.length ? 'How close did you get? Turn the model to compare.'
+    : set.who !== 'race' ? `Done in ${secsText(d[0][1])}. Turn the model to check.`
+    : d.length === 2 ? `${d[0][0]} ${secsText(d[0][1])}, ${d[1][0]} ${secsText(d[1][1])}. First to match it wins.`
+    : `${d[0][0]} finished in ${secsText(d[0][1])}. Check it matches.`;
+  $('more').hidden = !timeUp;
+}
+$('more').addEventListener('click', () => {            // carry on after time's up, no clock
+  G.secs = 0; screen('play');
+  if (G.hidden) hide(G.hidden); else { show(G.model, set.kit === 'duplo'); camera('free'); }
+  $('tip').textContent = dareTip() + 'No rush now.'; buttons();
+  for (const [p, s] of Object.entries(G.done)) { const b = $('done' + p); b.disabled = true; b.textContent = s.toFixed(1) + 's'; }
+  stayAwake(true);
+});
+$('shut').addEventListener('click', () => { hide(G.dare.look); go(); });
+$('deal').addEventListener('click', () => deal());
+$('again').addEventListener('click', () => deal());
+$('nodare').addEventListener('click', () => deal(null));
+$('start').addEventListener('click', countdown);
+$('quit').addEventListener('click', home);
+$('home').addEventListener('click', home);
+/* ---------- Opening: the model builds itself, the name lands, the controls slide in. Tap to skip. ---------- */
+function opening() {
+  const h1 = $('title'), panel = $('panel'), stage = $('stage');
+  let over = false, wait;
+  const place = () => {
+    const W = stage.clientWidth, V = stage.clientHeight, k = Math.min(1.7, (W - 48) / h1.offsetWidth, V * .24 / h1.offsetHeight), y = V * .1;
+    cam.pad = y + h1.offsetHeight * k + 16;
+    return `translate(${(W - h1.offsetWidth * k) / 2 - h1.offsetLeft}px,${y - h1.offsetTop}px) scale(${k})`;
+  };
+  const end = tease => {
+    if (over) return;
+    over = true; clearTimeout(wait); removeEventListener('click', skip, true);
+    document.body.classList.remove('opening');
+    const wide = matchMedia('(min-width:640px) and (orientation:landscape)').matches;
+    if (!wide && !calm()) {                              // tuck the controls off screen, then let them slide up
+      panel.style.transition = 'none'; panel.style.marginBottom = -panel.offsetHeight + 'px';
+      panel.offsetHeight; panel.style.transition = ''; panel.style.marginBottom = '';
+    }
+    h1.getAnimations().forEach(a => a.cancel());
+    h1.style.transform = '';
+    const from = cam.pad, t0 = performance.now();
+    (function ease() {
+      const k = calm() ? 1 : Math.min(1, (performance.now() - t0) / 550);
+      cam.pad = from + (64 - from) * (1 - Math.pow(1 - k, 3)); dirty = true;
+      if (k < 1) requestAnimationFrame(ease);
+    })();
+    if (tease) tease();
+  };
+  let tapped;                                           // set while waiting for the tap that allows sound
+  const skip = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (tapped) { press(); tapped(); tapped = null; return; }
+    if (build) build.clock = 1e9; else if (!world.children.length) demo();
+    end();
+  };
+  const start = () => {
+    if (over) return;
+    $('cover').innerHTML = '';
+    h1.style.transition = 'none'; h1.style.transform = place(); h1.offsetHeight; h1.style.transition = '';
+    demo(tease => {
+      if (over) return tease();
+      const at = h1.style.transform;
+      h1.animate(calm() ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ opacity: 0, transform: at + ' translateY(-40px) scale(1.25)' }, { opacity: 1, offset: .4 }, { opacity: 1, transform: at }],
+        { duration: 450, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'forwards' });
+      wait = setTimeout(() => end(tease), 1300);
+    });
+  };
+  if (!gl) return end();
+  addEventListener('click', skip, true);
+  const loaded = new Promise(ok => document.readyState === 'complete' ? ok() : addEventListener('load', ok));
+  const seen = new Promise(ok => { const f = () => document.hidden || ok(); document.addEventListener('visibilitychange', f); f(); });
+  // inside another app's viewer the page is covered until it has loaded, so give that a moment to lift
+  const shown = self !== top ? loaded.then(() => new Promise(ok => setTimeout(ok, 500))) : document.fonts ? Promise.race([document.fonts.load('20px Title'), new Promise(ok => setTimeout(ok, 800))]).catch(() => {}) : 0;
+  // Phones only allow sound after a tap. If sound is on but blocked, ask for one, so the bricks can click.
+  const allowed = async () => {
+    const a = sound();
+    if (!a) return;
+    loadClip(a);
+    await new Promise(ok => setTimeout(ok, 200));
+    if (a.state === 'running' || over) return;
+    $('cover').innerHTML = '<button class="go" id="tap">Tap to start</button>';
+    await new Promise(ok => tapped = ok);
+  };
+  Promise.all([shown, seen]).then(allowed).then(start);
+}
+drawSetup(); opening();
+if ('serviceWorker' in navigator && /github\.io$|^localhost$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
